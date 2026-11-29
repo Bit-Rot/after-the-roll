@@ -1,0 +1,21 @@
+{
+  "name": "after-the-roll",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 0.0.0.0",
+    "build": "vite build",
+    "preview": "vite preview --host 0.0.0.0",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "@fontsource/cormorant-garamond": "^5.3.0",
+    "@fontsource/instrument-sans": "^5.3.0",
+    "@phosphor-icons/web": "^2.1.2",
+    "three": "^0.181.2"
+  },
+  "devDependencies": {
+    "vite": "^6.4.6"
+  }
+}
