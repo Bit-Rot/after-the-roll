@@ -4,7 +4,7 @@
 
 A Three.js prototype for the town between runs in a dice roguelite. Visit shopkeepers, play five-round dates across three scoring lanes, and improve a 12-card town deck. All four vendors have ten affection challenges and distinct services.
 
-The prototype uses short dice expeditions to exercise run rewards, upgrades, and shop discovery. Progress is saved in your browser. Each expedition return reveals the next shop until all four are open.
+Select **Run** at Canal Bridge on the town map to simulate a run, earn Marks, and discover the next shop. A flirt win pauses flirting with every vendor until the next completed run. Progress is saved in your browser.
 
 ## Development
 
@@ -34,7 +34,7 @@ Fixture changes last for the current page session. Open the game URL without a f
 
 ## Game art
 
-The town illustration, four vendor portraits, 20 card fronts, and ten lane vignettes were created with the built-in ImageGen tool. The optimized WebP assets are under [public/art](public/art). The dice and table inlays are rendered with Three.js. Interface glyphs are from Phosphor.
+The town illustration, four vendor portraits, 20 card fronts, and ten lane vignettes were created with the built-in ImageGen tool. The optimized WebP assets are under [public/art](public/art). The table inlays and fireflies are rendered with Three.js. Interface glyphs are from Phosphor.
 
 <details>
 <summary>ImageGen prompts</summary>

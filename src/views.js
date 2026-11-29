@@ -1,6 +1,6 @@
 import { CARD, CARDS, CRAFT_COST, DUST_YIELD, LANES, PULL_COST, UPGRADES, VENDOR, VENDORS } from './content.js';
 import { canPlace, displayedPower, getScores, isActive, laneCapacity, PLAYER, queueCost, revealOrder, RIVAL } from './match.js';
-import { bestTier, canCraft, canMerge, canSalvage, canUpgrade, gachaOdds, isOpen, mergeLimit, owned, salvageLimit, upgradeGate, upgradePrice } from './progression.js';
+import { bestTier, canCraft, canFlirt, canMerge, canSalvage, canUpgrade, gachaOdds, isOpen, mergeLimit, owned, salvageLimit, upgradeGate, upgradePrice } from './progression.js';
 import { asset } from './stage.js';
 
 const GLYPHS = {
@@ -35,7 +35,7 @@ export function shell(state, screen, content, fixture) {
     '<div class="wallet"><span title="Marks" aria-label="' + state.marks + ' Marks">' + currency(state.marks) + '</span>' +
     (isOpen(state, VENDOR.sable) ? '<span title="Shards" aria-label="' + state.shards + ' Shards">' + currency(state.shards, 'shard') + '</span>' : '') +
     '</div></header><main class="game-main ' + screen + '-main">' + content + '</main>' +
-    (!['match', 'expedition'].includes(screen) ? navigation(screen) : '') +
+    (!['match', 'run'].includes(screen) ? navigation(screen) : '') +
     (fixture ? '<span class="fixture-indicator" aria-label="Temporary playtest save"></span>' : '');
 }
 
@@ -43,7 +43,6 @@ function navigation(screen) {
   const items = [
     ['town', 'map', 'Town', ['town', 'talk', 'shop'].includes(screen)],
     ['deck', 'cards', 'Deck', screen === 'deck'],
-    ['expedition', 'trail', 'Expedition', screen === 'expedition'],
   ];
   return '<nav class="game-nav" aria-label="Game screens">' + items.map(([action, symbol, label, current]) =>
     '<button data-action="' + action + '"' + (current ? ' aria-current="page"' : '') + '>' + icon(symbol) +
@@ -57,8 +56,11 @@ export function townView(state) {
       '<button class="map-pin" data-action="visit" data-value="' + vendor.id + '" style="--x:' + vendor.map[0] +
       '%;--y:' + vendor.map[1] + '%;--accent:' + vendor.color + '" aria-label="Visit ' + vendor.place + '">' +
       '<span class="pin-stem"></span><span class="pin-disc">' + icon(vendor.icon) + '</span>' +
-      '<span class="pin-label">' + vendor.place + '</span></button>').join('') + '</div></div>' +
-    '<div class="town-shade"></div><div class="town-inscription"><span>' + icon('lantern') + '</span><h1>Night Market</h1></div>' +
+      '<span class="pin-label">' + vendor.place + '</span></button>').join('') +
+    '<button class="map-pin run-pin" data-action="run" aria-label="Run at Canal Bridge">' +
+    '<span class="pin-stem"></span><span class="pin-disc">' + icon('trail') + '</span>' +
+    '<span class="pin-label">Run</span></button></div></div>' +
+    '<div class="town-inscription"><span>' + icon('lantern') + '</span><h1>Night Market</h1></div>' +
     '<div class="town-roster" aria-label="Open shops">' + vendors.map(vendor =>
       '<button class="roster-vendor" data-action="visit" data-value="' + vendor.id + '">' +
       '<img src="' + asset('portraits/' + vendor.id + '.webp') + '" alt=""><span><b>' + vendor.name +
@@ -84,19 +86,21 @@ function talkScene(vendor, inner, mode) {
 
 export function talkView(state, vendor, scene) {
   const level = state.affection[vendor.id];
+  const flirtAvailable = canFlirt(state);
   let actions;
   if (scene) {
     actions = button(scene.accept, 'respond', { style: 'primary', symbol: 'heart', data: 'warm' }) +
       (scene.decline ? button(scene.decline, 'respond', { data: 'neutral' }) : '');
   } else {
     actions = button('Shop', 'shop', { symbol: vendor.icon }) +
-      button('Flirt', 'flirt', { style: 'primary', symbol: 'heart' });
+      button('Flirt', 'flirt', { style: 'primary', symbol: flirtAvailable ? 'heart' : 'lock', off: !flirtAvailable });
   }
   const line = scene?.line ?? vendor.intro[Number(level > 0)];
   return talkScene(vendor, '<div class="dialogue-box"><div class="venue-name">' + vendor.place +
     '</div><h1>' + vendor.name + '</h1>' + affection(state, vendor) +
     '<blockquote>“' + line + '”</blockquote><div class="actions">' + actions + '</div>' +
-    (level && !scene ? '<details class="replays"><summary>Past dates</summary><div>' +
+    (!scene && !flirtAvailable ? '<p class="flirt-lock">Complete a run to flirt again.</p>' : '') +
+    (level && !scene && flirtAvailable ? '<details class="replays"><summary>Past dates</summary><div>' +
       Array.from({ length: level }, (_, i) => button(i + 1, 'replay', { data: i + 1 })).join('') + '</div></details>' : '') +
     '</div>', 'talk');
 }
@@ -238,25 +242,24 @@ export function deckView(state, selected, incoming) {
     ' owned</div>' + (incoming ? button('Cancel swap', 'cancel-swap') : '') + '</aside></div></div>';
 }
 
-export function expeditionView(state, expedition) {
-  const result = expedition.result;
-  const canReroll = expedition.values && !expedition.rolling && !result && expedition.left > 0;
-  const faces = expedition.values ?? [3, 4, 2];
-  return '<div class="expedition-screen"><div class="road-window" style="--town-image:url(' + asset('town.webp') + ')"></div>' +
-    '<div class="expedition-panel"><h1>' + (result ? 'Back at the Market' : 'Across the Bridge') + '</h1>' +
-    '<div class="dice-stage' + (expedition.rolling ? ' rolling' : '') + '" aria-label="Dice ' + faces.join(', ') + '">' +
-    '<div class="dice-fallback">' + faces.map(face => '<span>' + ['⚀', '⚁', '⚂', '⚃', '⚄', '⚅'][face - 1] + '</span>').join('') +
-    '</div></div>' +
-    (result ? '<div class="run-reward">' + currency('+' + result.earned) +
-      (result.discovered ? '<span class="discovered">' + icon(result.discovered.icon) + ' ' + result.discovered.place + ' opened</span>' : '') + '</div>' :
-      '<div class="run-supplies">' + icon('swirl') + ' ' + expedition.left + ' ' + icon('shield') + ' ' + state.upgrades.shields +
-      ' ' + icon('coin') + ' ' + state.upgrades.coins + '</div>') +
-    '<div class="actions">' + (result ? button('Town', 'town', { style: 'primary', symbol: 'map' }) : [
-      button('Leave', 'town', { off: expedition.rolling }),
-      expedition.values ? button('Reroll', 'roll', { symbol: 'swirl', off: !canReroll }) : '',
-      expedition.values ? button('Return to Town', 'finish-run', { style: 'primary', off: expedition.rolling }) :
-        button('Roll', 'roll', { style: 'primary', symbol: 'dice', off: expedition.rolling }),
-    ].join('')) + '</div></div></div>';
+export function runView(run) {
+  const title = { ready: 'Simulate a Run', simulating: 'Simulating Run…', complete: 'Simulated Run Complete' }[run.mode];
+  let content;
+  if (run.mode === 'complete') {
+    const { earned, discovered, flirtingRestored } = run.result;
+    content = '<div class="run-reward"><span aria-label="' + earned + ' Marks earned">' + currency('+' + earned) + '</span>' +
+      (discovered ? '<span class="discovered">' + icon(discovered.icon) + ' ' + discovered.place + ' opened</span>' : '') +
+      (flirtingRestored ? '<span class="discovered">' + icon('heart') + ' Flirting available</span>' : '') +
+      '</div><div class="actions">' + button('Return to Town', 'town', { style: 'primary', symbol: 'map' }) + '</div>';
+  } else if (run.mode === 'simulating') {
+    content = '<progress class="run-progress" aria-label="Simulating run"></progress>';
+  } else {
+    content = '<div class="actions">' + button('Back to Town', 'town') +
+      button('Simulate Run', 'simulate-run', { style: 'primary', symbol: 'trail' }) + '</div>';
+  }
+  return '<div class="run-screen"><div class="road-window" style="--town-image:url(' + asset('town.webp') + ')"></div>' +
+    '<section class="run-panel"><div class="run-emblem">' + icon('trail') + '</div>' +
+    '<div class="venue-name">Canal Bridge</div><h1>' + title + '</h1>' + content + '</section></div>';
 }
 
 function laneSlots(match, side, lane, queue, selected, busy) {
@@ -341,7 +344,8 @@ export function matchView(match, ui, affectionLevel) {
   const footer = final && !ui.busy ?
     '<div class="match-result"><div><h2>' + resultLabel + '</h2>' +
     (won && !match.practice ? '<span>' + icon('heart') + ' Affection ' + affectionLevel + '</span>' : '') + '</div>' +
-    '<div class="actions">' + (won && !match.practice ? button('Continue', 'win-scene', { style: 'primary', symbol: 'heart' }) :
+    '<div class="actions">' + (won ? (match.practice ? button('Return', 'end-match', { style: 'primary' }) :
+      button('Continue', 'win-scene', { style: 'primary', symbol: 'heart' })) :
       button('Rematch', 'rematch', { style: 'primary', symbol: 'swirl' }) + button('Return', 'end-match')) + '</div></div>' :
     '<div class="hand-bar"><div class="focus-meter"><span>' + icon('spark') + ' <b>' + (ui.busy ? '·' : energy) +
     '</b> / ' + match.round + '</span><small>Focus</small></div>' + hand + '<div class="match-commit">' +

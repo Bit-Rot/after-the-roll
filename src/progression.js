@@ -13,6 +13,7 @@ export function freshSave() {
     marks: 90,
     shards: 0,
     expeditions: 0,
+    flirtWonSinceRun: false,
     affection: Object.fromEntries(VENDORS.map(vendor => [vendor.id, 0])),
     upgrades: Object.fromEntries(UPGRADES.map(upgrade => [upgrade.id, 0])),
     inventory: Object.fromEntries(STARTER.map(id => [id, [1, 0, 0, 0, 0]])),
@@ -122,19 +123,33 @@ export function swapCard(state, outgoing, incoming) {
   return true;
 }
 
-export function awardAffection(state, vendor, level) {
-  if (!vendorOpen(state, vendor) || level > 10 || level !== state.affection[vendor] + 1) return false;
-  state.affection[vendor] = level;
+export function canFlirt(state) {
+  return !state.flirtWonSinceRun;
+}
+
+export function recordFlirtWin(state, vendor, level) {
+  const affection = state.affection[vendor];
+  if (!canFlirt(state) || !vendorOpen(state, vendor) || !Number.isInteger(level) ||
+      level < 1 || level > 10 || level > affection + 1) return false;
+  state.flirtWonSinceRun = true;
+  state.affection[vendor] = Math.max(affection, level);
   return true;
 }
 
-export function finishExpedition(state, dice) {
-  const earned = 30 + dice.reduce((sum, face) => sum + face, 0) * 5 +
-    state.upgrades.coins * 5 + state.upgrades.shields * 5;
+export function simulateRun(state, random) {
+  let bestTotal = 0;
+  for (let attempt = 0; attempt <= state.upgrades.rerolls; attempt++) {
+    const total = Array.from({ length: 3 }, () => 1 + Math.floor(random() * 6))
+      .reduce((sum, value) => sum + value, 0);
+    bestTotal = Math.max(bestTotal, total);
+  }
+  const earned = 30 + (bestTotal + state.upgrades.coins + state.upgrades.shields) * 5;
   const discovered = VENDORS.find(vendor => vendor.unlock === state.expeditions + 1);
+  const flirtingRestored = !canFlirt(state);
   state.marks += earned;
   state.expeditions++;
-  return { earned, discovered };
+  state.flirtWonSinceRun = false;
+  return { earned, discovered, flirtingRestored };
 }
 
 export function fixtureSave(fixture) {

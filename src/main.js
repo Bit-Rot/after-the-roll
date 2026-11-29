@@ -9,9 +9,9 @@ import './style.css';
 
 import { CARD, VENDOR } from './content.js';
 import { canPlace, choosePlay, getScores, newMatch, PLAYER, queueCost, randomFrom, resolveRound, RIVAL } from './match.js';
-import { awardAffection, buyUpgrade, craftCard, deckFor, finishExpedition, fixtureSave, isOpen, mergeCards, pullCard, readSave, salvageCard, swapCard, writeSave } from './progression.js';
+import { buyUpgrade, canFlirt, craftCard, deckFor, fixtureSave, isOpen, mergeCards, pullCard, readSave, recordFlirtWin, salvageCard, simulateRun, swapCard, writeSave } from './progression.js';
 import { createStage } from './stage.js';
-import { deckView, expeditionView, matchView, shell, shopView, talkView, townView } from './views.js';
+import { deckView, matchView, runView, shell, shopView, talkView, townView } from './views.js';
 
 const outlet = document.querySelector('#interface');
 const status = document.querySelector('#status');
@@ -28,9 +28,9 @@ const state = fixture ?? readSave(storage);
 let screen = 'town';
 let vendor = VENDOR.rook;
 let match;
-let expedition;
+let run;
 let story;
-let runSerial = 0;
+let matchSerial = 0;
 let pulled;
 let pulling = false;
 let pullSerial = 0;
@@ -65,7 +65,7 @@ function render(focusAction) {
     talk: () => talkView(state, vendor, story),
     shop: () => shopView(state, vendor, { pulled, pulling, transaction, salvageTab }),
     deck: () => deckView(state, deckSelected, deckIncoming),
-    expedition: () => expeditionView(state, expedition),
+    run: () => runView(run),
     match: () => matchView(visibleMatch, play, state.affection[vendor.id]),
   };
   outlet.innerHTML = shell(state, screen, views[screen](), fixture);
@@ -92,11 +92,12 @@ function openScreen(next, focusAction) {
 }
 
 function enterMatch(level = Math.min(10, state.affection[vendor.id] + 1)) {
+  if (!canFlirt(state)) return;
   match = newMatch({
     vendorId: vendor.id,
     level,
     deck: deckFor(state),
-    seed: seed === null ? Math.floor(random() * 0x100000000) : (seed + runSerial++) >>> 0,
+    seed: seed === null ? Math.floor(random() * 0x100000000) : (seed + matchSerial++) >>> 0,
     practice: level <= state.affection[vendor.id],
   });
   play = { queue: [], selected: null, busy: false, leave: false, inspected: null, laneRule: null };
@@ -124,15 +125,15 @@ function commit() {
   play.busy = true;
   play.queue = [];
   play.selected = null;
+  const won = match.result?.winner === PLAYER;
+  if (won && recordFlirtWin(state, match.vendorId, match.level)) save();
   render();
   delay(() => {
     if (screen !== 'match' || match !== awaiting) return;
     play.busy = false;
     if (match.result) {
-      const won = match.result.winner === PLAYER;
-      if (won && !match.practice && awardAffection(state, vendor.id, match.level)) save();
       announce(won ? 'Date won' : match.result.winner === null ? 'A draw' : vendor.name + ' wins');
-      render(won && !match.practice ? 'win-scene' : 'rematch');
+      render(won ? (match.practice ? 'end-match' : 'win-scene') : 'rematch');
     } else {
       render('commit');
       announce('Round ' + match.round + '. ' + match.round + ' Focus.');
@@ -163,26 +164,22 @@ function showStory() {
   openScreen('talk', 'respond');
 }
 
-function enterExpedition() {
-  expedition = { left: state.upgrades.rerolls, values: null, rolling: false, result: null };
-  openScreen('expedition', 'roll');
+function enterRun() {
+  run = { mode: 'ready' };
+  openScreen('run', 'simulate-run');
 }
 
-function rollDice() {
-  if (expedition.rolling || expedition.result || (expedition.values && expedition.left < 1)) return;
-  const current = expedition;
-  if (current.values) current.left--;
-  current.rolling = true;
-  const next = Array.from({ length: 3 }, () => 1 + Math.floor(random() * 6));
-  stage?.roll(next, reducedMotion.matches ? 30 : 760);
+function startRunSimulation() {
+  if (run.mode !== 'ready') return;
+  run.mode = 'simulating';
+  announce('Simulating run');
   render();
   delay(() => {
-    if (screen !== 'expedition' || current !== expedition) return;
-    current.values = next;
-    current.rolling = false;
-    render('finish-run');
-    announce('Rolled ' + next.join(', '));
-  }, 780);
+    run = { mode: 'complete', result: simulateRun(state, random) };
+    save();
+    announce('Simulated run complete. ' + run.result.earned + ' Marks earned.');
+    render('town');
+  }, 800);
 }
 
 function openCapsule() {
@@ -220,9 +217,9 @@ const actions = {
   town: () => {
     if (screen === 'match') {
       actions['leave-match']();
-    } else if (!expedition?.rolling || screen !== 'expedition') {
+    } else if (screen !== 'run' || run.mode !== 'simulating') {
       story = null;
-      openScreen('town', 'visit');
+      openScreen('town', screen === 'run' ? 'run' : 'visit');
     }
   },
   visit: id => {
@@ -291,15 +288,8 @@ const actions = {
     render();
   },
   'cancel-swap': () => { deckIncoming = null; render('deck-card'); },
-  expedition: enterExpedition,
-  roll: rollDice,
-  'finish-run': () => {
-    if (expedition.result || expedition.rolling || !expedition.values) return;
-    expedition.result = finishExpedition(state, expedition.values);
-    save();
-    announce(expedition.result.earned + ' Marks');
-    render('town');
-  },
+  run: enterRun,
+  'simulate-run': startRunSimulation,
   'select-card': id => {
     if (play.busy) return;
     const item = match.hands[PLAYER].find(card => card.id === id);
@@ -344,7 +334,7 @@ const actions = {
   stay: () => { play.leave = false; render('leave-match'); },
   'end-match': () => {
     story = null;
-    openScreen('talk', 'flirt');
+    openScreen('talk', canFlirt(state) ? 'flirt' : 'shop');
   },
 };
 
