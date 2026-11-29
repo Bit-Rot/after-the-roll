@@ -1,7 +1,9 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 
-export const asset = path => `${import.meta.env.BASE_URL}art/${path}`;
+export function asset(path) {
+  return new URL(`${import.meta.env.BASE_URL}art/${path}`, document.baseURI).href;
+}
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 
 const DIE_FACES = [3, 4, 1, 6, 2, 5];
