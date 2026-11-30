@@ -4,7 +4,9 @@
 
 A Three.js prototype for the town between runs in a dice roguelite. Visit shopkeepers, play five-round dates across three scoring lanes, and improve a 12-card town deck. All four vendors have ten affection challenges and distinct services.
 
-Select **Run** at Canal Bridge on the town map to simulate a run, earn Marks, and discover the next shop. A flirt win pauses flirting with every vendor until the next completed run. Progress is saved in your browser.
+Select **Run** at Canal Bridge on the town map to simulate a run, earn Coins and Gems, and discover the next shop. Coins pay for gumball pulls and card merges. Gems buy dice upgrades from Rook. Shards from disenchanting cards pay for crafting. A flirt win pauses flirting with every vendor until the next completed run. Progress is saved in your browser.
+
+Existing Marks balances convert to roughly two-thirds Coins and one-third Gems, the same split as new run rewards.
 
 ## Development
 
@@ -28,7 +30,7 @@ Add a query string to the game URL to start from a temporary save.
 | `?seed=1` | Seeded shuffles and dice for a repeatable session |
 | `?fixture=late&seed=23` | Rook’s seventh challenge with the starter deck |
 | `?fixture=upgraded&seed=23` | The same challenge with merged and swapped cards |
-| `?fixture=workbench&seed=23` | All shops open, with spare cards, Marks, and Shards |
+| `?fixture=workbench&seed=23` | All shops open, with spare cards, Coins, Gems, and Shards |
 
 Fixture changes last for the current page session. Open the game URL without a fixture query to resume your regular save.
 

@@ -1,13 +1,13 @@
 import { CARD, CARDS, CRAFT_COST, DUST_YIELD, LANES, PULL_COST, UPGRADES, VENDOR, VENDORS } from './content.js';
 import { canPlace, displayedPower, getScores, isActive, laneCapacity, PLAYER, queueCost, revealOrder, RIVAL } from './match.js';
-import { bestTier, canCraft, canFlirt, canMerge, canSalvage, canUpgrade, gachaOdds, isOpen, mergeLimit, owned, salvageLimit, upgradeGate, upgradePrice } from './progression.js';
+import { bestTier, canCraft, canFlirt, canMerge, canSalvage, canUpgrade, gachaOdds, isOpen, mergeLimit, mergePrice, owned, salvageLimit, upgradeGate, upgradePrice } from './progression.js';
 import { asset } from './stage.js';
 
 const GLYPHS = {
   arch: 'bank', book: 'book-open-text', bridge: 'bridge', capsule: 'circles-three-plus', cards: 'cards-three',
   check: 'check', close: 'x', coin: 'coin', dice: 'dice-five', flame: 'flame', heart: 'heart-straight',
   lantern: 'lamp-pendant', lock: 'lock-simple', map: 'map-trifold', music: 'music-notes', plus: 'plus',
-  retreat: 'door-open', shard: 'diamond', shield: 'shield', spark: 'sparkle', trail: 'footprints', water: 'waves',
+  retreat: 'door-open', gem: 'diamond', shard: 'triangle', shield: 'shield', spark: 'sparkle', trail: 'footprints', water: 'waves',
   info: 'info', caret: 'caret-left', eye: 'eye', swirl: 'arrows-clockwise',
 };
 
@@ -18,6 +18,7 @@ export function icon(name, extra = '') {
 const roman = tier => ['I', 'II', 'III', 'IV', 'V'][tier - 1];
 const disabled = value => value ? ' disabled' : '';
 const attr = value => String(value).replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll('<', '&lt;');
+const CURRENCY_NAME = { coin: 'Coins', gem: 'Gems', shard: 'Shards' };
 
 function button(label, action, { style = '', symbol = '', data = '', off = false } = {}) {
   return '<button class="game-button ' + style + '" data-action="' + action + '"' +
@@ -26,14 +27,16 @@ function button(label, action, { style = '', symbol = '', data = '', off = false
 }
 
 function currency(amount, type = 'coin') {
-  return '<span class="currency ' + type + '">' + icon(type) + '<b>' + amount + '</b></span>';
+  const name = CURRENCY_NAME[type];
+  return '<span class="currency ' + type + '" role="img" title="' + name + '" aria-label="' + amount + ' ' + name + '">' +
+    icon(type) + '<b>' + amount + '</b></span>';
 }
 
 export function shell(state, screen, content, fixture) {
   return '<header class="hud"><button class="brand" data-action="town" aria-label="After the Roll, town">' +
     '<span class="brand-mark">' + icon('dice') + '</span><span class="brand-title">After the Roll</span></button>' +
-    '<div class="wallet"><span title="Marks" aria-label="' + state.marks + ' Marks">' + currency(state.marks) + '</span>' +
-    (isOpen(state, VENDOR.sable) ? '<span title="Shards" aria-label="' + state.shards + ' Shards">' + currency(state.shards, 'shard') + '</span>' : '') +
+    '<div class="wallet">' + currency(state.coins) + currency(state.gems, 'gem') +
+    (isOpen(state, VENDOR.sable) ? currency(state.shards, 'shard') : '') +
     '</div></header><main class="game-main ' + screen + '-main">' + content + '</main>' +
     (!['match', 'run'].includes(screen) ? navigation(screen) : '') +
     (fixture ? '<span class="fixture-indicator" aria-label="Temporary playtest save"></span>' : '');
@@ -121,7 +124,7 @@ function compactCard(id, tier) {
 }
 
 function upgradeStock(state) {
-  return '<div class="stock-list">' + UPGRADES.map(upgrade => {
+  return '<div class="stock-list scroll-stock upgrade-stock">' + UPGRADES.map(upgrade => {
     const rank = state.upgrades[upgrade.id];
     const gate = upgradeGate(rank);
     return '<div class="stock-row"><span class="shop-emblem">' + icon(upgrade.icon) + '</span><div class="stock-name"><b>' +
@@ -129,7 +132,7 @@ function upgradeStock(state) {
         ? '<span class="shop-gate">' + icon('check') + ' Max</span>'
         : state.affection.rook < gate
           ? '<span class="shop-gate">' + icon('lock') + ' ' + icon('heart') + ' ' + gate + '</span>'
-          : button(currency(upgradePrice(rank)), 'upgrade', { data: upgrade.id, off: !canUpgrade(state, upgrade.id) })) +
+          : button(currency(upgradePrice(rank), 'gem'), 'upgrade', { data: upgrade.id, off: !canUpgrade(state, upgrade.id) })) +
       '</div>';
   }).join('') + '</div>';
 }
@@ -142,7 +145,7 @@ function capsuleStock(state, rolling, pulled) {
       '<div class="capsule-shell"><span></span></div>') + '</div><div class="capsule-footer"><div class="odds">' +
     ['Common', 'Rare', 'Very Rare'].map((name, i) => '<span class="rarity-' + i + '">' + name + ' <b>' + odds[i] + '%</b></span>').join('') +
     '</div>' + button('Pull ' + currency(PULL_COST), 'pull',
-      { style: 'primary', symbol: 'capsule', off: rolling || state.marks < PULL_COST }) + '</div></div>';
+      { style: 'primary', symbol: 'capsule', off: rolling || state.coins < PULL_COST }) + '</div></div>';
 }
 
 function binderyStock(state, selected) {
@@ -153,7 +156,8 @@ function binderyStock(state, selected) {
     (limit < 4 ? '<span>' + icon('lock') + ' Tier ' + roman(limit + 1) + ' · ' + icon('heart') + ' ' + limit * 3 + '</span>' : '') +
     '</div>' + (entries.length ? '<div class="stock-list scroll-stock">' + entries.map(({ id, tier, count }) =>
       '<div class="stock-row">' + compactCard(id, tier) + '<small class="copy-count">×' + count + '</small>' +
-      button('Merge', 'prepare', { data: 'merge/' + id + '/' + tier, off: !canMerge(state, id, tier) }) + '</div>').join('') +
+      button('Merge ' + currency(mergePrice(tier)), 'prepare', { data: 'merge/' + id + '/' + tier, off: !canMerge(state, id, tier) }) +
+      '</div>').join('') +
       '</div>' : '<div class="stock-empty">' + icon('book') + '<p>No matching pairs</p></div>') +
     transactionPreview(selected);
 }
@@ -182,14 +186,16 @@ function transactionPreview(selected) {
   const { action, id, tier } = selected;
   const title = { merge: 'Merge cards', salvage: 'Disenchant card', craft: 'Craft copy' }[action];
   const message = {
-    merge: '2 × Tier ' + roman(tier) + ' ⟶ Tier ' + roman(tier + 1) + ' · +' + tier + ' printed Power',
+    merge: '2 × Tier ' + roman(tier) + ' ⟶ Tier ' + roman(tier + 1) + ' · ' + (CARD[id].power + tier - 1) +
+      ' ⟶ ' + (CARD[id].power + tier) + ' Power',
     salvage: '1 × Tier ' + roman(tier) + ' ⟶ ' + DUST_YIELD[tier - 1] + ' Shards',
     craft: CRAFT_COST[CARD[id].rarity] + ' Shards ⟶ 1 × Tier I',
   }[action];
   return '<div class="modal-backdrop"><section class="game-modal transaction" role="dialog" aria-modal="true" aria-label="' + title +
     '"><h2>' + title + '</h2><div class="transaction-card">' + compactCard(id, action === 'craft' ? 1 : tier) +
     '</div><p>' + message + '</p><div class="actions">' + button('Cancel', 'cancel-transaction') +
-    button('Confirm', 'transact', { style: 'primary' }) + '</div></section></div>';
+    button('Confirm' + (action === 'merge' ? ' ' + currency(mergePrice(tier)) : ''), 'transact', { style: 'primary' }) +
+    '</div></section></div>';
 }
 
 export function shopView(state, vendor, ui) {
@@ -246,8 +252,10 @@ export function runView(run) {
   const title = { ready: 'Simulate a Run', simulating: 'Simulating Run…', complete: 'Simulated Run Complete' }[run.mode];
   let content;
   if (run.mode === 'complete') {
-    const { earned, discovered, flirtingRestored } = run.result;
-    content = '<div class="run-reward"><span aria-label="' + earned + ' Marks earned">' + currency('+' + earned) + '</span>' +
+    const { coins, gems, discovered, flirtingRestored } = run.result;
+    content = '<div class="run-reward"><div class="run-payout"><div>' + currency('+' + coins) +
+      '<small aria-hidden="true">Coins</small></div><div>' + currency('+' + gems, 'gem') +
+      '<small aria-hidden="true">Gems</small></div></div>' +
       (discovered ? '<span class="discovered">' + icon(discovered.icon) + ' ' + discovered.place + ' opened</span>' : '') +
       (flirtingRestored ? '<span class="discovered">' + icon('heart') + ' Flirting available</span>' : '') +
       '</div><div class="actions">' + button('Return to Town', 'town', { style: 'primary', symbol: 'map' }) + '</div>';

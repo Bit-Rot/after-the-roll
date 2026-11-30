@@ -62,9 +62,11 @@ i.ph { line-height: 1; }
   font-size: 15px; color: #f5d394; font-variant-numeric: tabular-nums; white-space: nowrap;
 }
 .currency i { font-size: 19px; }
+.currency.gem { color: #e1c6ff; }
 .currency.shard { color: #add4ca; }
 .wallet > span { padding: 8px 12px; background: #24261f; border: 1px solid #9e825348; border-radius: 5px; }
-.wallet > span:has(.shard) { background: #1d2926; border-color: #689a8048; }
+.wallet > .gem { background: #292332; border-color: #ab8bd961; }
+.wallet > .shard { background: #1d2926; border-color: #689a8048; }
 .game-main { position: absolute; inset: var(--head) 0 var(--foot); }
 .match-main, .run-main { bottom: 0; }
 .game-nav {
@@ -234,6 +236,7 @@ h2 { font: 700 38px/.95 var(--serif); letter-spacing: -.023em; }
 .shop-gate { color: #e5ba9e; display: inline-flex; align-items: center; gap: 4px; font-size: 14px; padding-right: 4px; }
 .shop-gate i:first-child { opacity: .65; }
 .scroll-stock { max-height: min(256px, 38vh); overflow: auto; scrollbar-color: #9d7c56 #18221e; }
+.upgrade-stock { max-height: min(410px, 48vh); }
 .mini-art { width: 40px; height: 40px; object-fit: cover; border-radius: 3px; flex: 0 0 auto; }
 .supply-line { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 9px; color: var(--muted); font-size: 13px; padding: 4px 1px 11px; }
 .supply-line i { color: #e5ba9e; }
@@ -348,6 +351,9 @@ h2 { font: 700 38px/.95 var(--serif); letter-spacing: -.023em; }
 }
 .run-progress { width: min(100%, 300px); height: 10px; margin: 22px 0 8px; accent-color: var(--gold); }
 .run-reward { display: grid; justify-items: center; gap: 8px; color: #ebd3a7; font-size: 14px; margin-top: 4px; }
+.run-payout { display: flex; gap: 20px; justify-content: center; flex-wrap: wrap; }
+.run-payout > div { display: grid; justify-items: center; gap: 2px; }
+.run-payout small { color: var(--muted); font-size: 12px; }
 .run-reward .currency { font-size: 25px; }
 .discovered { display: flex; gap: 8px; align-items: center; color: #d0e3c6; }
 
@@ -575,6 +581,8 @@ h2 { font: 700 38px/.95 var(--serif); letter-spacing: -.023em; }
   .deck-header { padding-inline: 2px; }
 }
 @media (max-width: 390px) {
+  .brand-title { font-size: clamp(19px, 6.4vw, 25px); }
+  .wallet > span { padding-inline: 4px; }
   .roster-vendor { gap: 4px; }
   .roster-vendor img { width: 24px; }
   .roster-vendor > span { padding: 0; }

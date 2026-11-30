@@ -124,9 +124,13 @@ export const VENDOR = Object.fromEntries(VENDORS.map(vendor => [vendor.id, vendo
 export const UPGRADES = [
   { id: 'rerolls', name: 'Spare Throw', icon: 'dice', unit: '+1 Reroll' },
   { id: 'shields', name: 'Field Kit', icon: 'shield', unit: '+1 Starting Shield' },
-  { id: 'coins', name: 'Travel Purse', icon: 'coin', unit: '+1 Starting Coin' },
+  { id: 'coins', name: 'Travel Purse', icon: 'coin', unit: '+1 In-Run Coin' },
+  { id: 'loadedDie', name: 'Loaded Die', icon: 'dice', unit: '+1 to Lowest Die, Max 6' },
+  { id: 'pairBonus', name: 'Pair Bonus', icon: 'cards', unit: '+1 Run Score With a Pair' },
+  { id: 'sixBonus', name: 'High Roller', icon: 'spark', unit: '+1 Run Score With a Six' },
 ];
 
 export const DUST_YIELD = [6, 12, 24, 48, 96];
 export const CRAFT_COST = { Common: 18, Rare: 24, 'Very Rare': 30 };
 export const PULL_COST = 30;
+export const MERGE_COSTS = [10, 20, 30, 40];

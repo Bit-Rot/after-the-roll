@@ -1,21 +1,30 @@
-import { CARD, CARDS, CRAFT_COST, DUST_YIELD, PULL_COST, STARTER, UPGRADES, VENDORS } from './content.js';
+import { CARD, CARDS, CRAFT_COST, DUST_YIELD, MERGE_COSTS, PULL_COST, STARTER, UPGRADES, VENDORS } from './content.js';
 
 const KEY = 'after-the-roll-v1';
+const VERSION = 2;
 export const upgradePrice = rank => Math.round(30 * 1.65 ** rank / 5) * 5;
 export const upgradeGate = rank => rank * 2 + 1;
 export const mergeLimit = affection => 1 + Math.floor(affection / 3);
+export const mergePrice = tier => MERGE_COSTS[tier - 1];
 export const salvageLimit = affection => Math.min(5, 1 + Math.floor(affection / 2));
 export const gachaOdds = affection => [85 - 4 * affection, 14 + 3 * affection, 1 + affection];
 
+const emptyUpgrades = () => Object.fromEntries(UPGRADES.map(({ id }) => [id, 0]));
+
+function splitCurrency(total) {
+  const coins = Math.round(total * 2 / 3);
+  return { coins, gems: total - coins };
+}
+
 export function freshSave() {
   return {
-    version: 1,
-    marks: 90,
+    version: VERSION,
+    ...splitCurrency(90),
     shards: 0,
     expeditions: 0,
     flirtWonSinceRun: false,
     affection: Object.fromEntries(VENDORS.map(vendor => [vendor.id, 0])),
-    upgrades: Object.fromEntries(UPGRADES.map(upgrade => [upgrade.id, 0])),
+    upgrades: emptyUpgrades(),
     inventory: Object.fromEntries(STARTER.map(id => [id, [1, 0, 0, 0, 0]])),
     deck: [...STARTER],
   };
@@ -24,7 +33,13 @@ export function freshSave() {
 export function readSave(storage) {
   try {
     const stored = JSON.parse(storage.getItem(KEY));
-    if (stored?.version === 1 && stored.deck?.length === 12) return stored;
+    if (stored?.deck?.length === 12) {
+      if (stored.version === VERSION) return stored;
+      if (stored.version === 1) {
+        const { marks, ...previous } = stored;
+        return { ...previous, ...splitCurrency(marks), upgrades: { ...emptyUpgrades(), ...previous.upgrades }, version: VERSION };
+      }
+    }
   } catch {
     // Private browsing and invalid saves both start with a fresh state.
   }
@@ -58,36 +73,37 @@ function add(state, id, tier, count) {
 
 export function canUpgrade(state, id) {
   const rank = state.upgrades[id];
-  return rank < 5 && state.affection.rook >= upgradeGate(rank) && state.marks >= upgradePrice(rank);
+  return rank < 5 && state.affection.rook >= upgradeGate(rank) && state.gems >= upgradePrice(rank);
 }
 
 export function buyUpgrade(state, id) {
   if (!canUpgrade(state, id)) return false;
-  state.marks -= upgradePrice(state.upgrades[id]);
+  state.gems -= upgradePrice(state.upgrades[id]);
   state.upgrades[id]++;
   return true;
 }
 
 export function pullCard(state, random) {
-  if (!vendorOpen(state, 'pip') || state.marks < PULL_COST) return null;
+  if (!vendorOpen(state, 'pip') || state.coins < PULL_COST) return null;
   const roll = random() * 100;
   const [common, rare] = gachaOdds(state.affection.pip);
   const rarity = roll < common ? 'Common' : roll < common + rare ? 'Rare' : 'Very Rare';
   const pool = CARDS.filter(card => card.rarity === rarity);
   const card = pool[Math.floor(random() * pool.length)];
   const isNew = owned(state, card.id) === 0;
-  state.marks -= PULL_COST;
+  state.coins -= PULL_COST;
   add(state, card.id, 1, 1);
   return { id: card.id, tier: 1, isNew };
 }
 
 export function canMerge(state, id, tier) {
   return vendorOpen(state, 'iona') && tier >= 1 && tier < 5 && tier <= mergeLimit(state.affection.iona) &&
-    state.inventory[id]?.[tier - 1] >= 2;
+    state.inventory[id]?.[tier - 1] >= 2 && state.coins >= mergePrice(tier);
 }
 
 export function mergeCards(state, id, tier) {
   if (!canMerge(state, id, tier)) return false;
+  state.coins -= mergePrice(tier);
   add(state, id, tier, -2);
   add(state, id, tier + 1, 1);
   return true;
@@ -137,25 +153,30 @@ export function recordFlirtWin(state, vendor, level) {
 }
 
 export function simulateRun(state, random) {
-  let bestTotal = 0;
-  for (let attempt = 0; attempt <= state.upgrades.rerolls; attempt++) {
-    const total = Array.from({ length: 3 }, () => 1 + Math.floor(random() * 6))
-      .reduce((sum, value) => sum + value, 0);
-    bestTotal = Math.max(bestTotal, total);
+  const upgrades = state.upgrades;
+  let bestScore = 0;
+  for (let attempt = 0; attempt <= upgrades.rerolls; attempt++) {
+    const dice = Array.from({ length: 3 }, () => 1 + Math.floor(random() * 6));
+    const lowest = dice.indexOf(Math.min(...dice));
+    dice[lowest] = Math.min(6, dice[lowest] + upgrades.loadedDie);
+    const pair = new Set(dice).size < dice.length ? upgrades.pairBonus : 0;
+    const six = dice.includes(6) ? upgrades.sixBonus : 0;
+    bestScore = Math.max(bestScore, dice[0] + dice[1] + dice[2] + pair + six);
   }
-  const earned = 30 + (bestTotal + state.upgrades.coins + state.upgrades.shields) * 5;
+  const reward = splitCurrency(30 + (bestScore + upgrades.coins + upgrades.shields) * 5);
   const discovered = VENDORS.find(vendor => vendor.unlock === state.expeditions + 1);
   const flirtingRestored = !canFlirt(state);
-  state.marks += earned;
+  state.coins += reward.coins;
+  state.gems += reward.gems;
   state.expeditions++;
   state.flirtWonSinceRun = false;
-  return { earned, discovered, flirtingRestored };
+  return { ...reward, discovered, flirtingRestored };
 }
 
 export function fixtureSave(fixture) {
   const state = freshSave();
   if (!['late', 'upgraded', 'workbench'].includes(fixture)) return null;
-  state.marks = 360;
+  Object.assign(state, splitCurrency(360));
   state.shards = 36;
   state.expeditions = 3;
   state.affection.rook = 6;

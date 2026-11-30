@@ -177,7 +177,7 @@ function startRunSimulation() {
   delay(() => {
     run = { mode: 'complete', result: simulateRun(state, random) };
     save();
-    announce('Simulated run complete. ' + run.result.earned + ' Marks earned.');
+    announce('Simulated run complete. Earned ' + run.result.coins + ' Coins and ' + run.result.gems + ' Gems.');
     render('town');
   }, 800);
 }
