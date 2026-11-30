@@ -40,7 +40,7 @@ i.ph { line-height: 1; }
 .hud {
   position: absolute; z-index: 8; inset: 0 0 auto;
   height: var(--head); padding: 0 max(26px, 3.1vw);
-  display: flex; align-items: center; justify-content: space-between;
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
   border-bottom: 1px solid #bd9a663b;
   background: linear-gradient(180deg, #151c1b, #101818);
 }
@@ -56,6 +56,7 @@ i.ph { line-height: 1; }
 }
 .brand-mark i { transform: rotate(-45deg); }
 .brand-title { color: var(--ink); font: 700 31px/1 var(--serif); letter-spacing: -.03em; }
+.hud-controls { display: flex; align-items: center; gap: 12px; flex: 0 0 auto; }
 .wallet { display: flex; align-items: center; gap: 10px; }
 .currency {
   display: inline-flex; gap: 6px; align-items: center;
@@ -109,6 +110,7 @@ h2 { font: 700 38px/.95 var(--serif); letter-spacing: -.023em; }
 .game-button:disabled { opacity: .4; filter: saturate(.6); }
 .quiet-button { background: #222b25; border: 1px solid var(--line); border-radius: 4px; padding: 7px 10px; color: var(--gold); }
 .quiet-button:hover { background: #373b2d; }
+.menu-toggle { display: grid; place-items: center; width: 42px; height: 42px; padding: 0; font-size: 22px; }
 .town-main { background: #161e1b; }
 .town-stage { position: absolute; inset: 0; overflow: hidden; }
 .map-world {
@@ -480,6 +482,17 @@ h2 { font: 700 38px/.95 var(--serif); letter-spacing: -.023em; }
   box-shadow: 0 22px 73px #09110ec9, inset 0 0 0 4px #141d1745;
 }
 .game-modal p { font-size: 15px; color: #ebdbc0; line-height: 1.4; max-width: 310px; }
+.menu-backdrop {
+  align-items: start; justify-items: end; padding: calc(var(--head) + 7px) max(26px, 3.1vw) 16px;
+  background: #0b131166; backdrop-filter: none;
+}
+.menu-panel { width: min(100%, 234px); gap: 13px; padding: 14px; }
+.menu-heading { width: 100%; display: flex; justify-content: space-between; align-items: center; }
+.menu-heading h2 { font-size: 29px; }
+.menu-heading .quiet-button { padding: 7px 8px; line-height: 1; }
+.menu-panel > .game-button { width: 100%; justify-content: flex-start; }
+.game-button.reset-button { background: linear-gradient(#53352e, #3d2924); color: #ffdccb; border-color: #c88f7b; }
+.game-modal p.reset-error { color: #ffbca9; }
 .rule-modal > i { font-size: 36px; color: var(--gold); }
 .transaction-card { display: flex; align-items: center; gap: 10px; text-align: left; }
 
@@ -496,6 +509,9 @@ h2 { font: 700 38px/.95 var(--serif); letter-spacing: -.023em; }
 @media (max-width: 700px) {
   :root { --head: 55px; --foot: 61px; }
   .hud { padding-inline: 16px; }
+  .hud-controls { gap: 7px; }
+  .menu-toggle { width: 39px; font-size: 20px; }
+  .menu-backdrop { padding-inline: 16px; }
   .brand { gap: 9px; }
   .brand-mark { width: 26px; height: 26px; font-size: 16px; }
   .brand-title { font-size: 25px; }
@@ -585,9 +601,21 @@ h2 { font: 700 38px/.95 var(--serif); letter-spacing: -.023em; }
   .deck-body { grid-template-columns: minmax(0,1fr) 107px; }
   .deck-header { padding-inline: 2px; }
 }
-@media (max-width: 390px) {
-  .brand-title { font-size: clamp(19px, 6.4vw, 25px); }
+@media (max-width: 420px) {
+  .hud, .menu-backdrop { padding-inline: 12px; }
+  .hud { gap: 6px; }
+  .brand { gap: 6px; padding-inline: 3px; }
+  .brand-title { font-size: clamp(17px, 5.4vw, 23px); white-space: nowrap; }
+  .brand-mark { width: 22px; height: 22px; font-size: 14px; flex-shrink: 0; }
   .wallet > span { padding-inline: 4px; }
+}
+@media (max-width: 350px) {
+  .brand-mark { display: none; }
+  .hud-controls, .wallet { gap: 4px; }
+  .wallet .currency { font-size: 12px; }
+  .wallet .currency i { font-size: 13px; }
+}
+@media (max-width: 390px) {
   .roster-vendor { gap: 4px; }
   .roster-vendor img { width: 24px; }
   .roster-vendor > span { padding: 0; }

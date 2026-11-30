@@ -8,7 +8,7 @@ const GLYPHS = {
   check: 'check', close: 'x', coin: 'coin', dice: 'dice-five', flame: 'flame', heart: 'heart-straight',
   lantern: 'lamp-pendant', lock: 'lock-simple', map: 'map-trifold', music: 'music-notes', plus: 'plus',
   retreat: 'door-open', gem: 'diamond', shard: 'triangle', shield: 'shield', spark: 'sparkle', trail: 'footprints', water: 'waves',
-  info: 'info', caret: 'caret-left', eye: 'eye', swirl: 'arrows-clockwise',
+  info: 'info', caret: 'caret-left', eye: 'eye', menu: 'list', swirl: 'arrows-clockwise',
 };
 
 export function icon(name, extra = '') {
@@ -33,14 +33,35 @@ function currency(amount, type = 'coin') {
     icon(type) + '<b>' + amount + '</b></span>';
 }
 
-export function shell(state, screen, content, fixture) {
+export function shell(state, screen, content, fixture, menu) {
   return '<header class="hud"><button class="brand" data-action="town" aria-label="After the Roll, town">' +
     '<span class="brand-mark">' + icon('dice') + '</span><span class="brand-title">After the Roll</span></button>' +
-    '<div class="wallet">' + currency(state.coins) + currency(state.gems, 'gem') +
+    '<div class="hud-controls"><div class="wallet">' + currency(state.coins) + currency(state.gems, 'gem') +
     (isOpen(state, VENDOR.sable) ? currency(state.shards, 'shard') : '') +
-    '</div></header><main class="game-main ' + screen + '-main">' + content + '</main>' +
+    '</div><button class="quiet-button menu-toggle" data-action="open-menu" aria-label="Menu" aria-haspopup="dialog" aria-expanded="' +
+    Boolean(menu) + '"' + (menu ? ' aria-controls="game-menu"' : '') + '>' + icon('menu') +
+    '</button></div></header><main class="game-main ' + screen + '-main">' + content + '</main>' +
     (!['match', 'run'].includes(screen) ? navigation(screen) : '') +
-    (fixture ? '<span class="fixture-indicator" aria-label="Temporary playtest save"></span>' : '');
+    (fixture ? '<span class="fixture-indicator" aria-label="Temporary playtest save"></span>' : '') +
+    menuView(menu, fixture);
+}
+
+function menuView(menu, fixture) {
+  if (!menu) return '';
+  if (menu === 'menu') {
+    return '<div class="modal-backdrop menu-backdrop"><section id="game-menu" class="game-modal menu-panel" role="dialog" ' +
+      'aria-modal="true" aria-labelledby="menu-title"><div class="menu-heading"><h2 id="menu-title">Menu</h2>' +
+      '<button class="quiet-button" data-action="close-menu" aria-label="Close menu">' + icon('close') +
+      '</button></div>' + button('Reset Game', 'show-reset', { style: 'reset-button', symbol: 'swirl' }) + '</section></div>';
+  }
+  const description = fixture ? 'Restart this playtest from its original setup.' :
+    'This clears your saved progress, collection, upgrades, and currencies.';
+  return '<div class="modal-backdrop"><section id="game-menu" class="game-modal" role="dialog" aria-modal="true" ' +
+    'aria-labelledby="menu-title" aria-describedby="reset-description"><h2 id="menu-title">Reset Game?</h2>' +
+    '<p id="reset-description">' + description + '</p>' +
+    (menu === 'error' ? '<p class="reset-error" role="alert">The browser couldn’t clear the save.</p>' : '') +
+    '<div class="actions">' + button('Cancel', 'cancel-reset') + button('Reset Game', 'confirm-reset', { style: 'reset-button' }) +
+    '</div></section></div>';
 }
 
 function navigation(screen) {

@@ -2,9 +2,22 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { VENDORS } from '../src/content.js';
 import {
-  bestTier, buyUpgrade, canFlirt, craftCard, deckFor, fixtureSave, freshSave, gachaOdds, isOpen,
+  bestTier, buyUpgrade, canFlirt, clearSave, craftCard, deckFor, fixtureSave, freshSave, gachaOdds, isOpen,
   mergeCards, pullCard, readSave, recordFlirtWin, salvageCard, simulateRun, swapCard, upgradePrice, writeSave,
 } from '../src/progression.js';
+
+test('reset removes the game save and preserves other storage', () => {
+  const stored = new Map([['unrelated', 'keep']]);
+  const storage = { getItem: key => stored.get(key) ?? null, setItem: (key, value) => stored.set(key, value), removeItem: key => stored.delete(key) };
+  const progress = fixtureSave('workbench');
+  progress.flirtWonSinceRun = true;
+  progress.choices = { rook: { 5: 'warm' } };
+  writeSave(storage, progress);
+  assert.deepEqual(readSave(storage), progress);
+  assert(clearSave(storage));
+  assert.deepEqual(readSave(storage), freshSave());
+  assert.deepEqual([...stored], [['unrelated', 'keep']]);
+});
 
 test('simulated runs reveal shops in order and Rook’s upgrades require affection', () => {
   const state = freshSave();

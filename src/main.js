@@ -9,7 +9,7 @@ import './style.css';
 
 import { CARD, VENDOR } from './content.js';
 import { canPlace, choosePlay, getScores, newMatch, PLAYER, queueCost, randomFrom, resolveRound, RIVAL } from './match.js';
-import { buyUpgrade, canFlirt, craftCard, deckFor, fixtureSave, isOpen, mergeCards, pullCard, readSave, recordFlirtWin, salvageCard, simulateRun, swapCard, writeSave } from './progression.js';
+import { buyUpgrade, canFlirt, clearSave, craftCard, deckFor, fixtureSave, isOpen, mergeCards, pullCard, readSave, recordFlirtWin, salvageCard, SAVE_KEY, simulateRun, swapCard, writeSave } from './progression.js';
 import { createStage } from './stage.js';
 import { deckView, matchView, runView, shell, shopView, talkView, townView } from './views.js';
 
@@ -40,9 +40,11 @@ let deckSelected;
 let deckIncoming;
 let play;
 let dragCard;
+let menu = null;
+let resetting = false;
 
 function save() {
-  if (!fixture) writeSave(storage, state);
+  if (!fixture && !resetting) writeSave(storage, state);
 }
 
 function announce(message) {
@@ -54,6 +56,7 @@ function delay(recurring, duration) {
 }
 
 function render(focusAction) {
+  if (resetting) return;
   const active = outlet.contains(document.activeElement) ? document.activeElement : null;
   const oldAction = active?.dataset.action;
   const oldValue = active?.dataset.value;
@@ -68,7 +71,7 @@ function render(focusAction) {
     run: () => runView(run),
     match: () => matchView(visibleMatch, play, state.affection[vendor.id]),
   };
-  outlet.innerHTML = shell(state, screen, views[screen](), fixture);
+  outlet.innerHTML = shell(state, screen, views[screen](), fixture, menu);
   outlet.dataset.screen = screen;
   document.querySelector('#app').dataset.scene = screen;
   stage?.show(screen);
@@ -78,7 +81,8 @@ function render(focusAction) {
   const modal = outlet.querySelector('[aria-modal=true]');
   if (modal) {
     const inputs = [...modal.querySelectorAll('button:not(:disabled)')];
-    (inputs.find(input => input.dataset.action === oldAction) ?? inputs[0])?.focus({ preventScroll: true });
+    (inputs.find(input => input.dataset.action === focusAction) ??
+      inputs.find(input => input.dataset.action === oldAction) ?? inputs[0])?.focus({ preventScroll: true });
   } else if (focusAction || (oldAction && sameScreen)) {
     const buttons = [...outlet.querySelectorAll('button:not(:disabled)')];
     (buttons.find(node => node.dataset.action === (focusAction ?? oldAction) &&
@@ -213,7 +217,27 @@ function confirmTransaction() {
   render('prepare');
 }
 
+function reloadGame() {
+  if (resetting) return;
+  resetting = true;
+  window.location.reload();
+}
+
+function resetGame() {
+  if (!fixture && !clearSave(storage)) {
+    menu = 'error';
+    render('cancel-reset');
+    return;
+  }
+  reloadGame();
+}
+
 const actions = {
+  'open-menu': () => { menu = 'menu'; render('close-menu'); },
+  'close-menu': () => { menu = null; render('open-menu'); },
+  'show-reset': () => { menu = 'confirm'; render('cancel-reset'); },
+  'cancel-reset': () => { menu = 'menu'; render('show-reset'); },
+  'confirm-reset': resetGame,
   town: () => {
     if (screen === 'match') {
       actions['leave-match']();
@@ -339,6 +363,11 @@ const actions = {
 };
 
 outlet.addEventListener('click', event => {
+  if (resetting) return;
+  if (event.target.classList.contains('menu-backdrop')) {
+    actions['close-menu']();
+    return;
+  }
   const source = event.target.closest('button[data-action]');
   if (!source || source.disabled) return;
   if (outlet.querySelector('[aria-modal=true]') && !source.closest('[aria-modal=true]')) return;
@@ -389,7 +418,9 @@ document.addEventListener('keydown', event => {
     inputs[next]?.focus();
   }
   if (event.key !== 'Escape') return;
-  if (transaction) actions['cancel-transaction']();
+  if (menu === 'menu') actions['close-menu']();
+  else if (menu) actions['cancel-reset']();
+  else if (transaction) actions['cancel-transaction']();
   else if (screen === 'match') {
     if (play.inspected || play.laneRule !== null) actions['close-detail']();
     else if (play.leave) actions.stay();
@@ -397,6 +428,10 @@ document.addEventListener('keydown', event => {
     else actions['leave-match']();
   } else if (screen === 'shop') actions['back-talk']();
   else if (screen !== 'town') actions.town();
+});
+
+window.addEventListener('storage', event => {
+  if (!fixture && event.storageArea === storage && event.key === SAVE_KEY && event.newValue === null) reloadGame();
 });
 
 render();

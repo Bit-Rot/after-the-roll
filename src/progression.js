@@ -1,6 +1,6 @@
 import { CARD, CARDS, CRAFT_COST, DUST_YIELD, MERGE_COSTS, PULL_COST, STARTER, UPGRADES, VENDORS } from './content.js';
 
-const KEY = 'after-the-roll-v1';
+export const SAVE_KEY = 'after-the-roll-v1';
 const VERSION = 2;
 export const upgradePrice = rank => Math.round(30 * 1.65 ** rank / 5) * 5;
 export const upgradeGate = rank => rank * 2 + 1;
@@ -32,7 +32,7 @@ export function freshSave() {
 
 export function readSave(storage) {
   try {
-    const stored = JSON.parse(storage.getItem(KEY));
+    const stored = JSON.parse(storage.getItem(SAVE_KEY));
     if (stored?.deck?.length === 12) {
       if (stored.version === VERSION) return stored;
       if (stored.version === 1) {
@@ -48,9 +48,18 @@ export function readSave(storage) {
 
 export function writeSave(storage, state) {
   try {
-    storage.setItem(KEY, JSON.stringify(state));
+    storage.setItem(SAVE_KEY, JSON.stringify(state));
   } catch {
     // The session stays playable when the browser has disabled persistence.
+  }
+}
+
+export function clearSave(storage) {
+  try {
+    storage?.removeItem(SAVE_KEY);
+    return true;
+  } catch {
+    return false;
   }
 }
 
