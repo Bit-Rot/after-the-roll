@@ -1,27 +1,42 @@
-const card = (id, name, focus, power, rule = '', rarity = 'Common') =>
-  ({ id, name, focus, power, rule, rarity });
+const card = (id, name, focus, power, rule = '', rarity = 'Common', ability = '') =>
+  ({ id, name, focus, power, rule, rarity, ability });
+
+const onReveal = (id, name, focus, power, rule, rarity) =>
+  card(id, name, focus, power, 'On Reveal · ' + rule, rarity, 'reveal');
+const ongoing = (id, name, focus, power, rule, rarity) =>
+  card(id, name, focus, power, 'Ongoing · ' + rule, rarity, 'ongoing');
 
 export const CARDS = [
   card('posy', 'Pocket Posy', 1, 2),
-  card('seat', 'A Seat Saved', 1, 1, 'Give your earliest other card here +2.'),
-  card('button', 'Lucky Button', 1, 1, 'On reveal, gain +2 if you have no other card here.'),
+  onReveal('seat', 'A Seat Saved', 1, 1, 'Give your earliest other card here +2.'),
+  onReveal('button', 'Lucky Button', 1, 1, 'Gain +2 if you have no other card here.'),
   card('pastry', 'Market Pastry', 2, 4),
-  card('umbrella', 'Borrowed Umbrella', 2, 2, 'While you have another card here, gain +3.'),
-  card('ribbon', 'Ribbon Trail', 2, 2, 'Give your earliest card in each adjacent lane +1.'),
+  ongoing('umbrella', 'Borrowed Umbrella', 2, 2, 'While you have another card here, gain +3.'),
+  onReveal('ribbon', 'Ribbon Trail', 2, 2, 'Give your earliest card in each adjacent lane +1.'),
   card('waltz', 'Waltz Lesson', 3, 5),
-  card('sketch', 'River Sketch', 3, 3, 'While this is your only card here, gain +3.'),
+  ongoing('sketch', 'River Sketch', 3, 3, 'While this is your only card here, gain +3.'),
   card('promise', 'Quiet Promise', 3, 3, 'At the end, gain +4 if you played here in round 3 and skipped it in rounds 4–5.'),
   card('lantern', 'Festival Lantern', 4, 7),
-  card('secret', 'Shared Secret', 4, 4, 'Give each other card of yours here +2.'),
-  card('toast', 'Midnight Toast', 5, 7, 'On reveal, gain +1 for each other lane where you have a card.'),
-  card('marbles', 'Glass Marbles', 1, 1, 'On reveal, gain +2 if you played another card this round.'),
-  card('weight', 'Counterweight', 2, 3, 'On reveal, gain +2 if you spent all your Focus this round.'),
-  card('seal', 'Wax Seal', 3, 4, 'On reveal, gain +2 if this is your third card here.'),
+  onReveal('secret', 'Shared Secret', 4, 4, 'Give each other card of yours here +2.'),
+  onReveal('toast', 'Midnight Toast', 5, 7, 'Gain +1 for each other lane where you have a card.'),
+  onReveal('marbles', 'Glass Marbles', 1, 1, 'Gain +2 if you played another card this round.'),
+  onReveal('weight', 'Counterweight', 2, 3, 'Gain +2 if you spent all your Focus this round.'),
+  onReveal('seal', 'Wax Seal', 3, 4, 'Gain +2 if this is your third card here.'),
   card('tickets', 'Two Tickets', 2, 2, 'At the end, gain +2 per adjacent lane with two of your cards.', 'Rare'),
-  card('page', 'Fresh Page', 3, 4, 'Give the next card you reveal here +3.', 'Rare'),
+  onReveal('page', 'Fresh Page', 3, 4, 'Give the next card you reveal here +3.', 'Rare'),
   card('key', 'Museum Key', 4, 5, 'At the end, gain +4 if this is your only card here.', 'Rare'),
   card('lights', 'String of Lights', 4, 5, 'At the end, give your earliest card in each adjacent lane +3.', 'Very Rare'),
-  card('measure', 'Perfect Measure', 5, 8, 'On reveal, gain +3 if this was your only play this round.', 'Very Rare'),
+  onReveal('measure', 'Perfect Measure', 5, 8, 'Gain +3 if this was your only play this round.', 'Very Rare'),
+  ongoing('dial', 'Hinged Dial', 2, 2, 'Gain +2 while you occupy both other lanes.'),
+  ongoing('standard', 'Brass Standard', 4, 4, 'Gain +1 per other friendly Ongoing card in play.', 'Rare'),
+  onReveal('bell', 'Prize Bell', 2, 2, 'Give your earliest other On Reveal card here +2.'),
+  onReveal('confetti', 'Confetti Burst', 3, 3, 'Gain +3 if you already revealed another On Reveal card this round.', 'Rare'),
+  onReveal('cart', 'Book Cart', 1, 2, 'Move your earliest card from the lane to the left into this lane if there’s room.'),
+  card('bookmark', 'Courier Bookmark', 2, 3, 'After this moves, it gains +2 Power.'),
+  onReveal('strap', 'Book Strap', 3, 4, 'Move your earliest card from the lane to the right into this lane if there’s room.', 'Rare'),
+  card('wick', 'Spent Wick', 1, 2, 'When sacrificed, give the weakest friendly card still in this lane +2.'),
+  onReveal('shears', 'Salvage Shears', 2, 2, 'Sacrifice your weakest other card here. If you do, give the strongest revealed rival card here −3 Power.'),
+  onReveal('brazier', 'Ash Brazier', 3, 3, 'Sacrifice your weakest other card here to gain its base Power plus 1.', 'Rare'),
 ].map((definition, art) => ({ ...definition, art }));
 
 export const CARD = Object.fromEntries(CARDS.map(definition => [definition.id, definition]));
@@ -30,23 +45,22 @@ export const STARTER = CARDS.slice(0, 12).map(({ id }) => id);
 export const LANES = {
   square: { name: 'Open Square', rule: '', icon: 'arch', color: '#625746' },
   walk: { name: 'Lantern Walk', rule: 'Each side’s first card here gains +1.', icon: 'lantern', color: '#745836' },
-  sweet: { name: 'Sweet Stall', rule: 'Each side’s first card here costing 2 or less gains +2.', icon: 'capsule', color: '#794e52' },
+  sweet: { name: 'Sweet Stall', rule: '', icon: 'capsule', color: '#794e52' },
   canal: { name: 'Canal Steps', rule: 'At the end, each side’s sole card here gains +2.', icon: 'water', color: '#3d6263' },
   band: { name: 'Bandstand', rule: 'Cards revealed here on round 4 gain +2.', icon: 'music', color: '#6f4f62' },
   bridge: { name: 'Paper Bridge', rule: 'Two slots per side once active. Earlier cards stay.', icon: 'bridge', color: '#426568' },
-  table: { name: 'Calibration Table', rule: 'Each side’s first card here costing as much as the round number gains +3.', icon: 'dice', color: '#786343' },
-  roof: { name: 'Arcade Roof', rule: 'At the end, each side gains +2 here for each adjacent lane it occupies.', icon: 'spark', color: '#7a4965' },
-  press: { name: 'Press Room', rule: 'Each side’s third card here gains +3.', icon: 'book', color: '#685b3d' },
-  candle: { name: 'Last Candle', rule: 'A card here gains +2 if it is its side’s only play here this round.', icon: 'flame', color: '#845b42' },
+  table: { name: 'Calibration Table', rule: '', icon: 'dice', color: '#786343' },
+  roof: { name: 'Arcade Roof', rule: '', icon: 'spark', color: '#7a4965' },
+  press: { name: 'Press Room', rule: '', icon: 'book', color: '#685b3d' },
+  candle: { name: 'Last Candle', rule: '', icon: 'flame', color: '#845b42' },
 };
 
 export const VENDORS = [
   {
     id: 'rook', name: 'Rook', place: 'Brass Bench', role: 'Dicewright', icon: 'dice',
-    map: [37, 49], color: '#eac591', unlock: 0, light: ['walk', 'canal'], signature: 'table',
-    late: ['band', 'table', 'bridge'],
+    map: [37, 49], color: '#eac591', unlock: 0, strategy: 'ongoing', lanes: ['walk', 'table', 'canal'],
     intro: ['Hold that die up to the light. See how the corners catch?', 'Back from the road? I’ve kept your seat clear.'],
-    swaps: [['pastry', 'weight'], ['waltz', 'seal'], ['promise', 'page'], ['toast', 'measure']],
+    swaps: [['pastry', 'dial'], ['lantern', 'standard'], ['ribbon', 'weight'], ['promise', 'key']],
     scenes: [
       'That was a fine hand. I usually drink my tea alone. Will you stay for a cup?',
       'Two cups, same place. I can get used to this.',
@@ -62,10 +76,9 @@ export const VENDORS = [
   },
   {
     id: 'pip', name: 'Pip', place: 'Sugarwheel Arcade', role: 'Arcade Mechanic', icon: 'capsule',
-    map: [85, 29], color: '#f2a7a3', unlock: 1, light: ['sweet', 'walk'], signature: 'roof',
-    late: ['sweet', 'roof', 'band'],
+    map: [85, 29], color: '#f2a7a3', unlock: 1, strategy: 'reveal', lanes: ['sweet', 'roof', 'band'],
     intro: ['Give the crank a good turn. The good luck is mostly mechanical.', 'I was saving the next pull for you. The machine can wait a minute.'],
-    swaps: [['button', 'marbles'], ['pastry', 'tickets'], ['lantern', 'lights'], ['umbrella', 'weight']],
+    swaps: [['pastry', 'bell'], ['button', 'marbles'], ['waltz', 'confetti'], ['promise', 'weight']],
     scenes: [
       'You’ve got a good poker face. Want to see the part of the arcade nobody else gets to visit?',
       'I started putting your favorite color in the machine first.',
@@ -81,10 +94,9 @@ export const VENDORS = [
   },
   {
     id: 'iona', name: 'Iona', place: 'Threadbound Bindery', role: 'Bookbinder', icon: 'book',
-    map: [54, 28], color: '#f5b6a0', unlock: 2, light: ['walk', 'sweet'], signature: 'press',
-    late: ['walk', 'press', 'band'],
+    map: [54, 28], color: '#f5b6a0', unlock: 2, strategy: 'move', lanes: ['canal', 'press', 'bridge'],
     intro: ['Mind the wet ink. Oh, there’s a spare stool by the press.', 'Your bookmark is still where you left it.'],
-    swaps: [['waltz', 'page'], ['promise', 'seal'], ['button', 'marbles'], ['toast', 'measure']],
+    swaps: [['pastry', 'cart'], ['umbrella', 'bookmark'], ['waltz', 'strap'], ['lantern', 'page']],
     scenes: [
       'You have an eye for arrangement. Would you help me pick cloth for a new book?',
       'I set out a fresh sheet whenever I expect you.',
@@ -100,10 +112,9 @@ export const VENDORS = [
   },
   {
     id: 'sable', name: 'Sable', place: 'Candle Salvage', role: 'Conservator', icon: 'flame',
-    map: [79, 64], color: '#d3b4e5', unlock: 3, light: ['canal', 'walk'], signature: 'candle',
-    late: ['canal', 'candle', 'bridge'],
+    map: [79, 64], color: '#d3b4e5', unlock: 3, strategy: 'sacrifice', lanes: ['canal', 'candle', 'walk'],
     intro: ['Everything on that shelf was once somebody’s favorite.', 'I found something by the canal. I thought you should see it.'],
-    swaps: [['secret', 'key'], ['pastry', 'weight'], ['waltz', 'page'], ['toast', 'measure']],
+    swaps: [['pastry', 'shears'], ['posy', 'wick'], ['waltz', 'brazier'], ['lantern', 'key']],
     scenes: [
       'Pick a drawer. I’ll tell you where I found what’s inside.',
       'I’ll leave the candle in the window on the nights you’re out.',

@@ -1,10 +1,18 @@
-import { CARD, STARTER, VENDOR } from './content.js';
+import { CARD, LANES, STARTER, VENDOR } from './content.js';
 
 export const PLAYER = 0;
 export const RIVAL = 1;
 export const LAST_ROUND = 5;
-const LIGHT_PHASE = ['walk', 'sweet', 'canal'];
-const LANE_ORDER = [1, 2, 3];
+const LANE_BONUSES = [
+  [0, 1, 0], [1, 1, 0], [1, 2, 0], [1, 2, 1], [1, 3, 1],
+  [2, 3, 1], [2, 3, 2], [2, 4, 2], [3, 4, 2], [3, 4, 3],
+];
+const THEME_RULES = {
+  ongoing: bonus => 'Ongoing cards here have +' + bonus + ' Power.',
+  reveal: bonus => 'When an On Reveal card is played here, it gains +' + bonus + ' Power.',
+  move: bonus => 'When a card moves into this lane, it gains +' + bonus + ' Power.',
+  sacrifice: bonus => 'A card that sacrifices another card here gains +' + bonus + ' Power.',
+};
 
 export function randomFrom(seed) {
   let state = seed >>> 0;
@@ -31,7 +39,7 @@ const TIERS = [
 ];
 
 export function rivalDeck(vendor, level) {
-  const replacements = vendor.swaps.filter((_, i) => level >= [2, 3, 5, 8][i]);
+  const replacements = vendor.swaps.filter((_, i) => level >= [1, 2, 4, 7][i]);
   const swaps = Object.fromEntries(replacements);
   const ids = STARTER.map(id => swaps[id] ?? id);
   const priorities = [...new Set([
@@ -42,23 +50,11 @@ export function rivalDeck(vendor, level) {
 }
 
 export function matchLanes(vendor, level) {
-  const [light, other] = vendor.light;
-  const third = LIGHT_PHASE.find(lane => !vendor.light.includes(lane));
-  const plans = [
-    ['square', 'square', 'square'],
-    ['square', light, 'square'],
-    [other, light, 'square'],
-    ['square', 'band', 'square'],
-    [light, 'band', 'square'],
-    ['square', 'band', 'bridge'],
-    ['square', 'bridge', 'band'],
-    [light, 'band', 'bridge'],
-    [other, vendor.signature, third],
-    vendor.late,
-  ];
-  return plans[level - 1].map((id, position) => ({
-    id,
-    reveal: level < 4 || id === 'square' ? 1 : LANE_ORDER[[1, 0, 2][position]],
+  return LANE_BONUSES[level - 1].map((bonus, position) => ({
+    id: bonus || (level > 1 && position === 2) ? vendor.lanes[position] : 'square',
+    reveal: level < 4 ? 1 : [2, 1, 3][position],
+    theme: bonus ? vendor.strategy : null,
+    bonus,
   }));
 }
 
@@ -76,6 +72,7 @@ export function newMatch({ vendorId, level, deck, seed, practice = false }) {
     board: [[], []].map(() => [[], [], []]),
     history: [[], []].map(() => [0, 0, 0]),
     pendingPower: [[], []].map(() => [0, 0, 0]),
+    playedCards: [[], []],
     result: null,
   };
 }
@@ -84,12 +81,26 @@ export function isActive(match, lane) {
   return match.round >= match.lanes[lane].reveal;
 }
 
-export function activeRule(match, lane) {
-  return isActive(match, lane) ? match.lanes[lane].id : 'square';
+function activeRule(match, lane) {
+  const location = match.lanes[lane];
+  return !location.theme && isActive(match, lane) ? location.id : 'square';
+}
+
+function themeBonus(match, lane, theme) {
+  const location = match.lanes[lane];
+  return isActive(match, lane) && location.theme === theme ? location.bonus : 0;
+}
+
+export function laneRuleText(match, lane) {
+  const location = match.lanes[lane];
+  const rule = LANES[location.id].rule;
+  return location.theme
+    ? THEME_RULES[location.theme](location.bonus) + (location.id === 'bridge' ? ' ' + rule : '')
+    : rule;
 }
 
 export function laneCapacity(match, lane) {
-  return activeRule(match, lane) === 'bridge' ? 2 : 3;
+  return match.lanes[lane].id === 'bridge' && isActive(match, lane) ? 2 : 3;
 }
 
 export const queueCost = queue => queue.reduce((sum, play) => sum + CARD[play.id].focus, 0);
@@ -103,7 +114,7 @@ export function canPlace(match, side, queue, id, lane) {
 }
 
 const adjacent = lane => [lane - 1, lane + 1].filter(index => index >= 0 && index < 3);
-const cardPower = card => CARD[card.id].power + card.tier - 1 + card.bonus;
+const basePower = card => CARD[card.id].power + card.tier - 1;
 
 export function getScores(match, final = Boolean(match.result)) {
   return match.board.map((lanes, side) => {
@@ -121,65 +132,91 @@ export function getScores(match, final = Boolean(match.result)) {
       const played = match.history[side][lane];
       let total = crossLane[lane];
       for (const card of cards) {
-        let power = cardPower(card);
-        if (card.id === 'umbrella' && cards.length > 1) power += 3;
-        if (card.id === 'sketch' && cards.length === 1) power += 3;
+        let power = displayedPower(match, side, lane, card);
         if (final && card.id === 'promise' && (played & 8) && !(played & (16 | 32))) power += 4;
         if (final && card.id === 'tickets') power += 2 * adjacent(lane).filter(i => lanes[i].length >= 2).length;
         if (final && card.id === 'key' && cards.length === 1) power += 4;
         total += power;
       }
       if (final && activeRule(match, lane) === 'canal' && cards.length === 1) total += 2;
-      if (final && activeRule(match, lane) === 'roof') total += 2 * adjacent(lane).filter(i => lanes[i].length).length;
       return total;
     });
   });
 }
 
 export function displayedPower(match, side, lane, card) {
-  const count = match.board[side][lane].length;
-  let power = cardPower(card);
+  const lanes = match.board[side];
+  const count = lanes[lane].length;
+  let power = basePower(card) + card.bonus;
+  if (CARD[card.id].ability === 'ongoing') power += themeBonus(match, lane, 'ongoing');
   if (card.id === 'umbrella' && count > 1) power += 3;
   if (card.id === 'sketch' && count === 1) power += 3;
+  if (card.id === 'dial' && lanes.every((cards, index) => index === lane || cards.length)) power += 2;
+  if (card.id === 'standard') {
+    power += lanes.flat().filter(other => other !== card && CARD[other.id].ability === 'ongoing').length;
+  }
   return power;
+}
+
+function moveFirstCard(match, side, from, to, reserved) {
+  const lanes = match.board[side];
+  const card = lanes[from]?.[0];
+  if (!card || lanes[to].length + reserved >= laneCapacity(match, to)) return;
+  lanes[from].shift();
+  lanes[to].push(card);
+  card.bonus += themeBonus(match, to, 'move') + (card.id === 'bookmark' ? 2 : 0);
+  card.movedRound = match.round;
+}
+
+function selectByPower(match, side, lane, cards, direction) {
+  let target;
+  let best = -Infinity;
+  for (const card of cards) {
+    const rank = direction * displayedPower(match, side, lane, card);
+    if (rank > best) {
+      best = rank;
+      target = card;
+    }
+  }
+  return target;
+}
+
+function sacrifice(match, side, lane, source) {
+  const here = match.board[side][lane];
+  const scrap = selectByPower(match, side, lane, here.filter(card => card !== source), -1);
+  if (!scrap) return;
+  here.splice(here.indexOf(scrap), 1);
+  source.bonus += themeBonus(match, lane, 'sacrifice');
+  source.sacrificedRound = match.round;
+  if (scrap.id === 'wick') selectByPower(match, side, lane, here, -1).bonus += 2;
+  if (source.id === 'brazier') {
+    source.bonus += basePower(scrap) + 1;
+  } else {
+    const opponent = 1 - side;
+    const rival = selectByPower(match, opponent, lane, match.board[opponent][lane], 1);
+    if (rival) {
+      rival.bonus -= 3;
+      rival.weakenedRound = match.round;
+    }
+  }
 }
 
 function reveal(match, side, queue) {
   const lanes = match.board[side];
-  for (const play of queue) {
+  for (const [index, play] of queue.entries()) {
     const { lane, id } = play;
     const handCard = match.hands[side].find(item => item.id === id);
     const definition = CARD[id];
     const here = lanes[lane];
     const card = { ...handCard, bonus: match.pendingPower[side][lane], round: match.round };
     match.pendingPower[side][lane] = 0;
-    for (const key of ['sweet', 'table']) {
-      card[key] = false;
-    }
+    if (definition.ability === 'reveal') card.bonus += themeBonus(match, lane, 'reveal');
     switch (activeRule(match, lane)) {
       case 'walk':
         if (!here.length) card.bonus++;
         break;
-      case 'sweet':
-        if (definition.focus <= 2 && !here.some(previous => previous.sweet)) {
-          card.sweet = true;
-          card.bonus += 2;
-        }
-        break;
       case 'band':
         if (match.round === 4) card.bonus += 2;
-        break;
-      case 'table':
-        if (definition.focus === match.round && !here.some(previous => previous.table)) {
-          card.table = true;
-          card.bonus += 3;
-        }
-        break;
-      case 'press':
-        if (here.length === 2) card.bonus += 3;
-        break;
-      case 'candle':
-        if (queue.filter(item => item.lane === lane).length === 1) card.bonus += 2;
         break;
     }
     switch (id) {
@@ -215,9 +252,23 @@ function reveal(match, side, queue) {
       case 'measure':
         if (queue.length === 1) card.bonus += 3;
         break;
+      case 'bell': {
+        const target = here.find(other => CARD[other.id].ability === 'reveal');
+        if (target) target.bonus += 2;
+        break;
+      }
+      case 'confetti':
+        if (queue.slice(0, index).some(other => CARD[other.id].ability === 'reveal')) card.bonus += 3;
+        break;
     }
     here.push(card);
+    if (id === 'cart' || id === 'strap') {
+      const reserved = queue.slice(index + 1).filter(item => item.lane === lane).length;
+      moveFirstCard(match, side, lane + (id === 'cart' ? -1 : 1), lane, reserved);
+    }
+    if (id === 'shears' || id === 'brazier') sacrifice(match, side, lane, card);
     match.history[side][lane] |= 1 << match.round;
+    match.playedCards[side].push(id);
     match.hands[side] = match.hands[side].filter(item => item.id !== id);
   }
 }
@@ -228,6 +279,7 @@ function copyBoard(match) {
     board: match.board.map(lanes => lanes.map(cards => cards.map(card => ({ ...card })))),
     history: match.history.map(side => [...side]),
     pendingPower: match.pendingPower.map(side => [...side]),
+    playedCards: match.playedCards.map(side => [...side]),
     hands: match.hands.map(side => [...side]),
   };
 }
@@ -274,8 +326,9 @@ function rankBoard(match, side, plan, style) {
     value -= lanes.filter((cards, lane) => cards.length >= laneCapacity(match, lane)).length * (LAST_ROUND - match.round) * 0.55;
     value += 0.3 * queueCost(plan);
     if (style === 'pip') value += lanes.filter(cards => cards.length > 0).length * 0.9;
-    if (style === 'iona') value += lanes.filter(cards => cards.length === 2).length * 0.65;
-    if (style === 'sable') value += lanes.filter(cards => cards.length === 1).length * 0.6;
+    if (style === 'iona') value += lanes.filter((cards, lane) =>
+      cards.length > 0 && cards.length < laneCapacity(match, lane)).length * 0.65;
+    if (style === 'sable') value += lanes.filter(cards => cards.length === 1 || cards.some(card => card.id === 'wick')).length * 0.6;
   }
   return value;
 }
@@ -308,7 +361,7 @@ export function choosePlay(match, side) {
   const options = planOptions(snapshot, side, style, level === 1 ? 4.5 : level < 4 ? 2 : 0.15, random);
   if (level < 5) return options[0].plays;
 
-  const played = new Set(match.board[opponent].flat().map(card => card.id));
+  const played = new Set(match.playedCards[opponent]);
   const unseen = shuffle(STARTER.filter(id => !played.has(id)), random);
   const assumedTier = level >= 9 ? 3 : level >= 7 ? 2 : 1;
   const replies = [0, 4].map(offset => {

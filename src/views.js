@@ -1,5 +1,5 @@
 import { CARD, CARDS, CRAFT_COST, DUST_YIELD, LANES, PULL_COST, UPGRADES, VENDOR, VENDORS } from './content.js';
-import { canPlace, displayedPower, getScores, isActive, laneCapacity, PLAYER, queueCost, revealOrder, RIVAL } from './match.js';
+import { canPlace, displayedPower, getScores, isActive, laneCapacity, laneRuleText, PLAYER, queueCost, revealOrder, RIVAL } from './match.js';
 import { bestTier, canCraft, canFlirt, canMerge, canSalvage, canUpgrade, gachaOdds, isOpen, mergeLimit, mergePrice, owned, salvageLimit, upgradeGate, upgradePrice } from './progression.js';
 import { asset } from './stage.js';
 
@@ -19,6 +19,7 @@ const roman = tier => ['I', 'II', 'III', 'IV', 'V'][tier - 1];
 const disabled = value => value ? ' disabled' : '';
 const attr = value => String(value).replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll('<', '&lt;');
 const CURRENCY_NAME = { coin: 'Coins', gem: 'Gems', shard: 'Shards' };
+const STRATEGY_NAME = { ongoing: 'Ongoing', reveal: 'On Reveal', move: 'Move', sacrifice: 'Sacrifice' };
 
 function button(label, action, { style = '', symbol = '', data = '', off = false } = {}) {
   return '<button class="game-button ' + style + '" data-action="' + action + '"' +
@@ -274,11 +275,18 @@ function laneSlots(match, side, lane, queue, selected, busy) {
   const cards = match.board[side][lane];
   const queued = side === PLAYER ? queue.filter(item => item.lane === lane) : [];
   const capacity = Math.max(laneCapacity(match, lane), cards.length);
-  const slots = cards.map(card => '<button class="board-card revealed ' +
-    (match.lastRound === card.round && busy ? 'turn-flip ' + (side === revealOrder(card.round)[0] ? 'flip-first' : 'flip-second') : '') +
-    '" data-action="inspect" data-value="' + card.id + '/' + card.tier + '" aria-label="' +
-    cardAria(card.id, card.tier, displayedPower(match, side, lane, card)) + '">' +
-    cardFace(card.id, card.tier, displayedPower(match, side, lane, card)) + '</button>').join('') +
+  const slots = cards.map(card => {
+    const power = displayedPower(match, side, lane, card);
+    const first = side === revealOrder(match.lastRound)[0];
+    const moved = card.movedRound === match.lastRound;
+    const flipped = card.round === match.lastRound;
+    const motion = busy && (moved || flipped) ? (moved ? ' move-arrive' : ' turn-flip') + (first ? '' : ' flip-second') : '';
+    const weakened = busy && card.weakenedRound === match.lastRound ? ' power-drop' : '';
+    const sacrificed = busy && card.sacrificedRound === match.lastRound ? ' sacrifice-flare' : '';
+    return '<button class="board-card revealed' + motion + weakened + sacrificed + '" data-action="inspect" data-value="' +
+      card.id + '/' + card.tier + '" aria-label="' + cardAria(card.id, card.tier, power) + '">' +
+      cardFace(card.id, card.tier, power) + '</button>';
+  }).join('') +
     queued.map(card => {
       const tier = match.hands[side].find(item => item.id === card.id).tier;
       return '<button class="board-card staged" data-action="unstage" data-value="' + card.id + '" title="Recall ' +
@@ -293,20 +301,23 @@ function laneSlots(match, side, lane, queue, selected, busy) {
 }
 
 function laneView(match, lane, scores, queue, selected, busy) {
-  const location = LANES[match.lanes[lane].id];
+  const { id, theme, bonus, reveal } = match.lanes[lane];
+  const location = LANES[id];
+  const rule = laneRuleText(match, lane);
   const active = isActive(match, lane);
   const lead = Math.sign(scores[0][lane] - scores[1][lane]);
-  const art = match.level === 1 ? ['walk', 'square', 'canal'][lane] : match.lanes[lane].id;
+  const art = match.level === 1 && id === 'square' ? ['walk', 'square', 'canal'][lane] : id;
   const background = 'url(' + asset('lanes/' + art + '.webp') + ')';
+  const badge = theme ? '<span class="lane-bonus">' + STRATEGY_NAME[theme] + ' +' + bonus + '</span>' :
+    rule ? '<span>' + icon('info') + '</span>' : '';
   return '<article class="lane ' + (lead > 0 ? 'lead-player' : lead < 0 ? 'lead-rival' : 'lead-tied') + '" data-lane="' + lane +
     '" style="--lane-accent:' + location.color + ';--lane-art:' + background + '">' +
     laneSlots(match, RIVAL, lane, queue, selected, busy) + '<div class="lane-center ' + (active ? '' : 'dormant') + '">' +
     '<span class="lane-score rival-score" aria-label="Vendor Power ' + scores[1][lane] + '">' + scores[1][lane] + '</span>' +
     '<button class="lane-name" data-action="lane-rule" data-value="' + lane + '" aria-label="' + location.name +
-    (active ? (location.rule ? '. ' + attr(location.rule) : '') : ', reveals round ' + match.lanes[lane].reveal) + '">' +
+    (active ? (rule ? '. ' + attr(rule) : '') : ', reveals round ' + reveal) + '">' +
     icon(active ? location.icon : 'lock') + '<b>' + location.name + '</b>' +
-    (active ? (location.rule ? '<span>' + icon('info') + '</span>' : '') :
-      '<span>Round ' + match.lanes[lane].reveal + '</span>') + '</button>' +
+    (active ? badge : '<span>Round ' + reveal + '</span>') + '</button>' +
     '<span class="lane-score player-score" aria-label="Your Power ' + scores[0][lane] + '">' + scores[0][lane] + '</span></div>' +
     laneSlots(match, PLAYER, lane, queue, selected, busy) + '</article>';
 }
@@ -326,7 +337,7 @@ function matchDialog(match, ui) {
     const lane = LANES[match.lanes[index].id];
     return '<div class="modal-backdrop"><section class="game-modal rule-modal" role="dialog" aria-modal="true" aria-label="' + lane.name +
       '">' + icon(lane.icon) + '<h2>' + lane.name + '</h2><p>' + (isActive(match, index) ?
-        lane.rule || 'Standard scoring' : 'Reveals in round ' + match.lanes[index].reveal) +
+        laneRuleText(match, index) || 'Standard scoring' : 'Reveals in round ' + match.lanes[index].reveal) +
       '</p><div class="actions">' + button('Close', 'close-detail') + '</div></section></div>';
   }
   return '';

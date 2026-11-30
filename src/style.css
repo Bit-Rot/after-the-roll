@@ -414,8 +414,12 @@ h2 { font: 700 38px/.95 var(--serif); letter-spacing: -.023em; }
 .board-card:hover { outline: 1px solid #fee0a2; }
 .board-card.staged { translate: 0 -2px; outline: 2px solid #fddb8c; box-shadow: 0 0 15px #ecc2838a; }
 .turn-flip { animation: flip-in .29s both; }
+.move-arrive { animation: move-arrive .34s ease-out both; }
 .flip-second { animation-delay: .29s; }
 @keyframes flip-in { from { transform: rotateY(86deg) translateY(6px); filter: brightness(1.65); opacity: 0; } }
+@keyframes move-arrive { from { transform: translateY(14px) scale(.92); filter: brightness(1.6); opacity: .5; } }
+.power-drop .card-power { background: #733f54; border-color: #f1a6b7; }
+.sacrifice-flare .card-face { box-shadow: 0 0 10px #e69362c9; }
 .lane-center {
   position: relative; z-index: 4; display: grid; grid-template-columns: minmax(21px,44px) 1fr minmax(21px,44px);
   justify-content: center; align-items: center; gap: clamp(1px,.6vw,9px); padding: 4px clamp(2px,.8vw,11px);
@@ -427,6 +431,7 @@ h2 { font: 700 38px/.95 var(--serif); letter-spacing: -.023em; }
 }
 .lane-name > i { color: #efbb85; font-size: clamp(15px,2vw,22px); }
 .lane-name > span { font: 600 10px/1.1 "Instrument Sans",sans-serif; color: #ccb59b; }
+.lane-name > .lane-bonus { color: #ffdda3; border: 1px solid #c2a87855; border-radius: 3px; padding: 2px 5px; }
 .lane-name > span i { font-size: 12px; }
 .dormant .lane-name > i { color: #a79a7b; }
 .lane-score {
